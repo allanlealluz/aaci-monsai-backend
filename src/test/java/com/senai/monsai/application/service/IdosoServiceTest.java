@@ -12,7 +12,6 @@ import com.senai.monsai.domain.exception.RecursoNaoEncontradoException;
 import com.senai.monsai.domain.exception.RegraNegocioException;
 import com.senai.monsai.domain.repository.AsiloRepository;
 import com.senai.monsai.domain.repository.IdosoRepository;
-import com.senai.monsai.domain.repository.PulseiraRepository;
 import com.senai.monsai.domain.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,7 +38,6 @@ public class IdosoServiceTest {
     @Mock private IdosoRepository idosoRepository;
     @Mock private AsiloRepository asiloRepository;
     @Mock private UsuarioRepository usuarioRepository;
-    @Mock private PulseiraRepository pulseiraRepository;
 
     @InjectMocks
     private IdosoService idosoService;
@@ -75,14 +73,12 @@ public class IdosoServiceTest {
         when(usuarioRepository.findByEmail("admin@email.com")).thenReturn(Optional.of(usuarioGestor));
         when(asiloRepository.findById(1L)).thenReturn(Optional.of(asiloPadrao));
         when(idosoRepository.existsByCpf(dto.cpf())).thenReturn(false);
-        when(pulseiraRepository.save(any(Dispositivo.class))).thenAnswer(i -> i.getArguments()[0]);
         when(idosoRepository.save(any(Idoso.class))).thenAnswer(i -> i.getArguments()[0]);
 
         Idoso resultado = idosoService.criarIdoso(dto);
 
         assertNotNull(resultado);
         assertEquals("João", resultado.getNome());
-        verify(pulseiraRepository, times(1)).save(any(Dispositivo.class));
         verify(idosoRepository, times(1)).save(any(Idoso.class));
     }
 

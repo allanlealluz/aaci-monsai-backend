@@ -173,7 +173,7 @@ class UsuarioControllerIT {
                     "email": "teste@monsai.com",
                     "cpf": "12345678901",
                     "senha": "password123",
-                    "tipo": "CUIDADOR",
+                    "tipoUsuario": "CUIDADOR",
                     "asiloId": %d
                 }
                 """.formatted(asiloSalvo.getId());

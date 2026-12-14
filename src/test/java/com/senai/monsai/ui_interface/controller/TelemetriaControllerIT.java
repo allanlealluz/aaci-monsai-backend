@@ -84,6 +84,7 @@ class TelemetriaControllerIT {
 
         mockMvc.perform(post("/api/telemetria")
                         .header("Authorization", "Bearer " + tokenGestor)
+                        .header("X-Device-Api-Key", "test-device-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isCreated())

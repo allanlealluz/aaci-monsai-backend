@@ -1,7 +1,9 @@
 package com.senai.monsai.ui_interface.controller;
 
 import com.senai.monsai.application.dto.AtualizarSenhaDTO;
+import com.senai.monsai.application.dto.IdosoResponseDTO;
 import com.senai.monsai.application.dto.UsuarioCreateDTO;
+import com.senai.monsai.application.dto.UsuarioResponseDTO;
 import com.senai.monsai.application.service.UsuarioService;
 import com.senai.monsai.domain.entity.Idoso;
 import com.senai.monsai.domain.entity.Usuario;
@@ -43,11 +45,11 @@ public class UsuarioControllerTest {
 
         when(usuarioService.criarUsuario(any(UsuarioCreateDTO.class))).thenReturn(usuarioCriado);
 
-        ResponseEntity<Usuario> response = usuarioController.criarUsuario(dto);
+        ResponseEntity<UsuarioResponseDTO> response = usuarioController.criarUsuario(dto);
 
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         assertNotNull(response.getBody(), "O corpo da resposta não deve ser nulo");
-        assertEquals("André", response.getBody().getNome());
+        assertEquals("André", response.getBody().nome());
         verify(usuarioService, times(1)).criarUsuario(dto);
     }
 
@@ -59,7 +61,7 @@ public class UsuarioControllerTest {
     void deveListarUsuariosComSucesso() {
         when(usuarioService.listarTodos()).thenReturn(List.of(new Usuario(), new Usuario()));
 
-        ResponseEntity<List<Usuario>> response = usuarioController.listarUsuarios();
+        ResponseEntity<List<UsuarioResponseDTO>> response = usuarioController.listarUsuarios();
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody(), "O corpo da resposta não deve ser nulo");
@@ -125,7 +127,7 @@ public class UsuarioControllerTest {
         Long idUsuario = 1L;
         when(usuarioService.listarIdososVinculados(idUsuario)).thenReturn(List.of(new Idoso()));
 
-        ResponseEntity<List<Idoso>> response = usuarioController.listarIdososVinculados(idUsuario);
+        ResponseEntity<List<IdosoResponseDTO>> response = usuarioController.listarIdososVinculados(idUsuario);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody(), "A lista de idosos vinculados não deve ser nula");

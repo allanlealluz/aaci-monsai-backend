@@ -9,30 +9,24 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/telemetria")
-@CrossOrigin(origins = "*") // Permite que o React faça requisições sem erro de CORS
+@RequiredArgsConstructor
 @Tag(name = "Telemetria e IoT", description = "Recepção de dados das pulseiras e gestão de alertas")
 public class TelemetriaController {
 
-    @Autowired
-    private TelemetriaService telemetriaService;
+    private final TelemetriaService telemetriaService;
+    private final MqttGateway mqttGateway;
 
-    @Autowired
-    private MqttGateway mqttGateway;
-
-    // ==========================================
-    // 1. RECEBER DADOS DO DISPOSITIVO (MQTT/HTTP)
-    // ==========================================
     @PostMapping
     @Operation(summary = "Registra telemetria", description = "Envia dados de telemetria para processamento em tempo real")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -68,41 +62,46 @@ public class TelemetriaController {
     )
     public ResponseEntity<String> receberTelemetria(@Valid @RequestBody TelemetriaDTO dto) {
         telemetriaService.processarTelemetria(dto);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body("Dados de telemetria processados e analisados com sucesso!");
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body("Dados de telemetria processados e analisados com sucesso!");
     }
 
-
-    // ==========================================
-    // 2. BUSCAR ALERTAS (MOCK PARA TESTES ANTIGOS)
-    // ==========================================
     @GetMapping("/alertas-mock")
+    @Operation(summary = "Alertas mockados (apenas para testes antigos)")
     public ResponseEntity<List<String>> buscarAlertasMock() {
-        List<String> alertasMock = List.of(
+        return ResponseEntity.ok(List.of(
                 "⚠️ ANOMALIA CARDÍACA: BPM registrado em 125",
                 "🔋 BATERIA FRACA: Dispositivo com apenas 10%"
-        );
-        return ResponseEntity.ok(alertasMock);
+        ));
     }
 
-
-    // ==========================================
-    // 3. RETORNAR ÚLTIMA LEITURA (Para o Monitoramento.jsx)
-    // ==========================================
     @GetMapping("/ultima")
-    public ResponseEntity<?> getUltimaTelemetria() {
-        // O Controller pede os dados guardados lá no Service
-        return ResponseEntity.ok(telemetriaService.getUltimasTelemetrias());
+    @Operation(summary = "Última leitura por pulseira", description = "Retorna o cache em memória das últimas telemetrias")
+    public ResponseEntity<Map<String, TelemetriaDTO>> getUltimaTelemetria() {
+        Map<String, TelemetriaDTO> ultimas = telemetriaService.getUltimasTelemetrias();
+        if (ultimas.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(ultimas);
     }
 
-
-    // ==========================================
-    // 4. RETORNAR OS ALERTAS ATIVOS (Para o HistoricoAlertas.jsx)
-    // ==========================================
     @GetMapping("/alertas-recentes")
-    @Operation(summary = "Alertas em Tempo Real", description = "Retorna os alertas ativos no cache")
-    public ResponseEntity<List<AlertaDTO>> getAlertasEmMemoria() {
-        // Retorna a lista que o Service preencheu
-        return ResponseEntity.ok(TelemetriaService.ALERTA_CACHE);
+    @Operation(summary = "Alertas em Tempo Real", description = "Retorna os alertas persistidos, mais recentes primeiro")
+    public ResponseEntity<List<AlertaDTO>> getAlertasRecentes() {
+        return ResponseEntity.ok(telemetriaService.listarAlertasRecentes());
+    }
+
+    @PatchMapping("/alertas/{id}/visto")
+    @Operation(summary = "Marcar alerta como visto")
+    public ResponseEntity<Void> marcarAlertaComoVisto(@PathVariable UUID id) {
+        telemetriaService.marcarAlertaComoVisto(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/comando-led")
+    @Operation(summary = "Enviar comando para ligar o LED da pulseira")
+    public ResponseEntity<String> enviarComandoLed() {
+        mqttGateway.sendToMqtt("LIGAR_LED", "monsai/comandos");
+        return ResponseEntity.ok("Comando de ativação enviado para o Broker MQTT!");
     }
 }

@@ -1,6 +1,7 @@
 package com.senai.monsai.ui_interface.controller;
 
 import com.senai.monsai.application.dto.IdosoCreateDTO;
+import com.senai.monsai.application.dto.IdosoResponseDTO;
 import com.senai.monsai.application.dto.IdosoUpdateDTO;
 import com.senai.monsai.application.service.IdosoService;
 import com.senai.monsai.domain.entity.Idoso;
@@ -41,11 +42,11 @@ public class IdosoControllerTest {
 
         when(idosoService.criarIdoso(any(IdosoCreateDTO.class))).thenReturn(idosoCriado);
 
-        ResponseEntity<Idoso> response = idosoController.criarIdoso(dto);
+        ResponseEntity<IdosoResponseDTO> response = idosoController.criarIdoso(dto);
 
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         assertNotNull(response.getBody(), "O corpo da resposta não deve ser nulo");
-        assertEquals("Maria", response.getBody().getNome());
+        assertEquals("Maria", response.getBody().nome());
         verify(idosoService, times(1)).criarIdoso(dto);
     }
 
@@ -57,7 +58,7 @@ public class IdosoControllerTest {
     void deveListarIdososComSucesso() {
         when(idosoService.listarTodos()).thenReturn(List.of(new Idoso(), new Idoso()));
 
-        ResponseEntity<List<Idoso>> response = idosoController.listarIdosos();
+        ResponseEntity<List<IdosoResponseDTO>> response = idosoController.listarIdosos();
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody(), "A lista não deve ser nula");
@@ -77,11 +78,11 @@ public class IdosoControllerTest {
 
         when(idosoService.buscarPorSerial(serial)).thenReturn(idoso);
 
-        ResponseEntity<Idoso> response = idosoController.buscarPorSerial(serial);
+        ResponseEntity<IdosoResponseDTO> response = idosoController.buscarPorSerial(serial);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody(), "O corpo da resposta não deve ser nulo");
-        assertEquals("José", response.getBody().getNome());
+        assertEquals("José", response.getBody().nome());
     }
 
     // =========================================================
@@ -126,11 +127,11 @@ public class IdosoControllerTest {
 
         when(idosoService.atualizarIdoso(eq(idIdoso), any(IdosoUpdateDTO.class))).thenReturn(idosoAtualizado);
 
-        ResponseEntity<Idoso> response = idosoController.atualizarIdoso(idIdoso, dto);
+        ResponseEntity<IdosoResponseDTO> response = idosoController.atualizarIdoso(idIdoso, dto);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody(), "O corpo da resposta não deve ser nulo");
-        assertEquals("Maria Atualizada", response.getBody().getNome());
+        assertEquals("Maria Atualizada", response.getBody().nome());
     }
 
     // =========================================================

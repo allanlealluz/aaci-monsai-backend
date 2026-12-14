@@ -45,7 +45,7 @@ class MensagemMqttControllerIT {
             .registerModule(new JavaTimeModule());
 
     private String tokenGestor;
-    private String dispositivoIdExistente;
+    private String serialDispositivo;
     private Long idosoIdExistente;
 
     @BeforeEach
@@ -86,7 +86,7 @@ class MensagemMqttControllerIT {
 
         // 5. Capturar os IDs reais gerados pelo banco de dados
         this.idosoIdExistente = idoso.getId();
-        this.dispositivoIdExistente = idoso.getDispositivo().getId();
+        this.serialDispositivo = idoso.getDispositivo().getSerial();
 
         // 6. Criar usuário para autenticação
         Usuario gestor = Usuario.builder()
@@ -113,8 +113,8 @@ class MensagemMqttControllerIT {
         );
 
         TelemetriaDTO dto = new TelemetriaDTO(
-                this.idosoIdExistente,      // ID do idoso correto no banco
-                this.dispositivoIdExistente, // ID da pulseira correta no banco
+                this.idosoIdExistente,     // ID do idoso correto no banco
+                this.serialDispositivo,    // Serial da pulseira correta no banco
                 "2026-03-11T10:00:00",
                 sinais,
                 local,

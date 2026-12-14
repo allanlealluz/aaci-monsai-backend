@@ -1,6 +1,7 @@
 package com.senai.monsai.ui_interface.controller;
 
 import com.senai.monsai.application.dto.AsiloCreateDTO;
+import com.senai.monsai.application.dto.AsiloResponseDTO;
 import com.senai.monsai.application.service.AsiloService;
 import com.senai.monsai.domain.entity.Asilo;
 import com.senai.monsai.domain.exception.RecursoDuplicadoException;
@@ -42,12 +43,12 @@ public class AsiloControllerTest {
         when(asiloService.criarAsilo(any(AsiloCreateDTO.class))).thenReturn(asiloSalvo);
 
         // WHEN
-        ResponseEntity<Asilo> response = asiloController.criarAsilo(dto);
+        ResponseEntity<AsiloResponseDTO> response = asiloController.criarAsilo(dto);
 
         // THEN
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals("Asilo Anchieta", response.getBody().getNome());
+        assertEquals("Asilo Anchieta", response.getBody().nome());
         verify(asiloService, times(1)).criarAsilo(dto);
     }
 
@@ -88,12 +89,12 @@ public class AsiloControllerTest {
         when(asiloService.atualizarAsilo(eq(asiloId), any(AsiloCreateDTO.class))).thenReturn(asiloAtualizado);
 
         // WHEN
-        ResponseEntity<Asilo> response = asiloController.atualizarAsilo(asiloId, dto);
+        ResponseEntity<AsiloResponseDTO> response = asiloController.atualizarAsilo(asiloId, dto);
 
         // THEN
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody(), "O corpo da resposta não deve ser nulo");
-        assertEquals("Novo Nome", response.getBody().getNome());
+        assertEquals("Novo Nome", response.getBody().nome());
     }
 
     // =========================================================

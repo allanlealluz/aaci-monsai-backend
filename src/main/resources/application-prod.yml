@@ -1,0 +1,24 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+security:
+  jwt:
+    # Obrigatório em produção: sem default, a aplicação falha ao subir se não for definido.
+    secret: ${SECURITY_JWT_SECRET}
+    expiration-seconds: ${SECURITY_JWT_EXPIRATION_SECONDS:86400}
+
+monsai:
+  device:
+    api-key: ${MONSAI_DEVICE_API_KEY}
+  admin:
+    email: ${MONSAI_ADMIN_EMAIL:}
+    password: ${MONSAI_ADMIN_PASSWORD:}
+
+logging:
+  level:
+    root: INFO
+    com.senai.monsai: INFO

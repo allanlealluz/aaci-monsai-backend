@@ -14,14 +14,15 @@ import com.senai.monsai.domain.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class IdosoService {
     private final IdosoRepository idosoRepository;
-    private final PulseiraRepository pulseiraRepository;
     private final DispositivoRepository dispositivoRepository;
     private final UsuarioRepository usuarioRepository;
     private final AsiloRepository asiloRepository;
@@ -76,8 +77,19 @@ public class IdosoService {
         }
 
     public Idoso buscarPorSerial(String serial) {
-        return idosoRepository.findByDispositivoSerial(serial)
+        String emailUsuarioLogado = SecurityContextHolder.getContext().getAuthentication().getName();
+        Usuario usuarioLogado = usuarioRepository.findByEmail(emailUsuarioLogado)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário logado não encontrado."));
+
+        Idoso idoso = idosoRepository.findByDispositivoSerial(serial)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Idoso com a pulseira " + serial + " não encontrado."));
+
+        if (usuarioLogado.getAsilo() != null
+                && !usuarioLogado.getAsilo().getId().equals(idoso.getAsilo().getId())) {
+            throw new RegraNegocioException("Violação de segurança: idoso pertence a outro asilo.");
+        }
+
+        return idoso;
     }
 
     public Idoso atualizarIdoso(Long idIdoso, IdosoUpdateDTO dto) {

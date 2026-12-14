@@ -2,61 +2,67 @@ package com.senai.monsai.application.service;
 
 import com.senai.monsai.application.dto.AlertaDTO;
 import com.senai.monsai.application.dto.TelemetriaDTO;
+import com.senai.monsai.domain.entity.Alerta;
 import com.senai.monsai.domain.entity.Dispositivo;
 import com.senai.monsai.domain.entity.FaixaReferencia;
 import com.senai.monsai.domain.entity.MensagemMqtt;
-import com.senai.monsai.domain.entity.Usuario;
 import com.senai.monsai.domain.exception.RecursoNaoEncontradoException;
+import com.senai.monsai.domain.exception.RegraNegocioException;
+import com.senai.monsai.domain.repository.AlertaRepository;
 import com.senai.monsai.domain.repository.DispositivoRepository;
 import com.senai.monsai.domain.repository.FaixaReferenciaRepository;
 import com.senai.monsai.domain.repository.MensagemMqttRepository;
-import com.senai.monsai.ui_interface.controller.TelemetriaController;
-import jakarta.transaction.Transactional;
 import lombok.Getter;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class TelemetriaService {
 
-    @Autowired
-    private DispositivoRepository dispositivoRepository;
+    private static final int BPM_MIN_PADRAO = 60;
+    private static final int BPM_MAX_PADRAO = 100;
+    private static final double TEMP_MIN_PADRAO = 35.5;
+    private static final double TEMP_MAX_PADRAO = 37.5;
+    private static final int BATERIA_CRITICA = 15;
 
-    @Autowired
-    private MensagemMqttRepository mensagemRepository;
+    private final DispositivoRepository dispositivoRepository;
+    private final MensagemMqttRepository mensagemRepository;
+    private final FaixaReferenciaRepository faixaRepository;
+    private final AlertaRepository alertaRepository;
 
-    @Autowired
-    private FaixaReferenciaRepository faixaRepository; // Injetando as regras
-
-    // Lista na memória para guardar os alertas "vivos"
-    public static final List<AlertaDTO> ALERTA_CACHE = new CopyOnWriteArrayList<>();
-
-    // 2. MÉTODO PARA O CONTROLLER PEGAR OS DADOS
+    /**
+     * Última leitura por pulseira, usada para o monitoramento em tempo real.
+     * É um cache em memória (não substitui o histórico persistido em mensagens_telemetria).
+     */
     @Getter
     private final Map<String, TelemetriaDTO> ultimasTelemetrias = new ConcurrentHashMap<>();
 
     @Transactional
     public void processarTelemetria(TelemetriaDTO dto) {
-        // 1. Busca o dispositivo no banco (AQUI ESTÁ A VARIÁVEL 'dispositivo'!)
-        Dispositivo dispositivo = dispositivoRepository.findBySerial(dto.pulseiraId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Alerta: Dispositivo " + dto.pulseiraId() + " não cadastrado!"));
+        validarContrato(dto);
 
-        // 2. Valida segurança
-        if (!dispositivo.getIdoso().getId().equals(dto.idosoId())) {
+        Dispositivo dispositivo = dispositivoRepository.findBySerial(dto.pulseiraId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Dispositivo " + dto.pulseiraId() + " não cadastrado."));
+
+        if (dispositivo.getIdoso() == null
+                || !dispositivo.getIdoso().getId().equals(dto.idosoId())) {
             throw new SecurityException("Incompatibilidade entre dispositivo e paciente.");
         }
 
-        // 3. Salva no banco o histórico (O seu código original)
         dispositivo.setNivelBateria(dto.statusDoDispositivo().nivelBateria());
+        dispositivo.setStatusDispositivo(dto.statusDoDispositivo().statusDispositivo());
         dispositivo.setUltimoContato(LocalDateTime.now());
         dispositivoRepository.save(dispositivo);
 
@@ -65,88 +71,95 @@ public class TelemetriaService {
         historico.setFrequenciaCardiaca(dto.sinalVital().frequenciaCardiacaBpm());
         historico.setTemperatura(dto.sinalVital().temperaturaC());
         historico.setQuedaDetectada(dto.sinalVital().movimento().quedaDetectada());
+        historico.setLatitude(dto.localizacao().latitude());
+        historico.setLongitude(dto.localizacao().longitude());
         historico.setDataRecebimento(LocalDateTime.now());
-        // (adicione os outros campos de latitude/longitude se precisar)
         mensagemRepository.save(historico);
 
-        // 4. Analisa sinais e gera alertas
         analisarSinaisEGerarAlertas(dto, dispositivo);
-
-        // 5. ATUALIZA O ESTADO EM MEMÓRIA PARA O REACT!
         ultimasTelemetrias.put(dto.pulseiraId(), dto);
 
-        System.out.println("Telemetria processada e salva com sucesso para o Idoso ID: " + dto.idosoId());
+        log.debug("Telemetria processada para o idoso {}", dto.idosoId());
     }
 
-    /**
-     * Motor de Regras para Alertas Clínicos e de Sistema
-     */
+    @Transactional(readOnly = true)
+    public List<AlertaDTO> listarAlertasRecentes() {
+        return alertaRepository.findAllByOrderByDataHoraDesc()
+                .stream()
+                .map(AlertaDTO::from)
+                .toList();
+    }
+
+    @Transactional
+    public void marcarAlertaComoVisto(UUID alertaId) {
+        Alerta alerta = alertaRepository.findById(alertaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Alerta não encontrado."));
+        alerta.setVisto(true);
+        alertaRepository.save(alerta);
+    }
+
     private void analisarSinaisEGerarAlertas(TelemetriaDTO dto, Dispositivo dispositivo) {
         List<String> motivosAlerta = new ArrayList<>();
         Long idosoId = dispositivo.getIdoso().getId();
 
-        // Buscamos a faixa personalizada do Idoso no banco
-        FaixaReferencia faixa = faixaRepository.findByIdosoId(idosoId)
-                .orElse(null);
+        FaixaReferencia faixa = faixaRepository.findByIdosoId(idosoId).orElse(null);
 
-        // Regra 1: Queda (Igual ao seu)
-        if (dto.sinalVital().movimento().quedaDetectada()) {
+        if (Boolean.TRUE.equals(dto.sinalVital().movimento().quedaDetectada())) {
             motivosAlerta.add("🚨 CRÍTICO: Queda detectada!");
         }
 
-        // Se houver faixa cadastrada, usamos os limites dela. Se não, usamos o padrão (Fallback)
         int bpm = dto.sinalVital().frequenciaCardiacaBpm();
-        int minBpm = (faixa != null && faixa.getMinBpm() != null) ? faixa.getMinBpm() : 60;
-        int maxBpm = (faixa != null && faixa.getMaxBpm() != null) ? faixa.getMaxBpm() : 100;
+        int minBpm = (faixa != null && faixa.getMinBpm() != null) ? faixa.getMinBpm() : BPM_MIN_PADRAO;
+        int maxBpm = (faixa != null && faixa.getMaxBpm() != null) ? faixa.getMaxBpm() : BPM_MAX_PADRAO;
 
         if (bpm < minBpm || bpm > maxBpm) {
-            motivosAlerta.add("⚠️ ANOMALIA CARDÍACA: BPM " + bpm + " (Fora da faixa: " + minBpm + "-" + maxBpm + ")");
+            motivosAlerta.add("⚠️ ANOMALIA CARDÍACA: BPM " + bpm
+                    + " (Fora da faixa: " + minBpm + "-" + maxBpm + ")");
         }
 
         double temp = dto.sinalVital().temperaturaC();
-        double minT = (faixa != null && faixa.getMinTemp() != null) ? faixa.getMinTemp() : 35.5;
-        double maxT = (faixa != null && faixa.getMaxTemp() != null) ? faixa.getMaxTemp() : 37.5;
+        double minT = (faixa != null && faixa.getMinTemp() != null) ? faixa.getMinTemp() : TEMP_MIN_PADRAO;
+        double maxT = (faixa != null && faixa.getMaxTemp() != null) ? faixa.getMaxTemp() : TEMP_MAX_PADRAO;
 
         if (temp < minT || temp > maxT) {
-            motivosAlerta.add("⚠️ TEMPERATURA ANORMAL: " + temp + " °C (Limite: " + minT + "-" + maxT + ")");
+            motivosAlerta.add("⚠️ TEMPERATURA ANORMAL: " + temp
+                    + " °C (Limite: " + minT + "-" + maxT + ")");
         }
 
-        // Bateria (Regra de sistema, continua igual)
-        if (dto.statusDoDispositivo().nivelBateria() <= 15) {
+        if (dto.statusDoDispositivo().nivelBateria() <= BATERIA_CRITICA) {
             motivosAlerta.add("🔋 BATERIA FRACA");
         }
 
         if (!motivosAlerta.isEmpty()) {
-            dispararNotificacoes(dispositivo, motivosAlerta);
+            registrarAlerta(dispositivo, motivosAlerta);
         }
     }
 
-    /**
-     * Simula o envio do alerta para os usuários vinculados ao Idoso
-     */
-    private void dispararNotificacoes(Dispositivo dispositivo, List<String> motivos) {
-        System.out.println("\n=================================================");
-        System.out.println("🔔 INICIANDO PROTOCOLO DE ALERTA PARA O IDOSO ID: " + dispositivo.getIdoso().getId());
-        for (String motivo : motivos) {
-            System.out.println(motivo);
-        }
-        System.out.println("=================================================\n");
+    private void registrarAlerta(Dispositivo dispositivo, List<String> motivos) {
+        Alerta alerta = Alerta.builder()
+                .idoso(dispositivo.getIdoso())
+                .motivos(motivos)
+                .dataHora(LocalDateTime.now())
+                .visto(false)
+                .build();
 
-        // 2. ADICIONE ESTE BLOCO: Transforma o alerta num DTO e guarda na lista!
-        AlertaDTO novoAlerta = new AlertaDTO(
-                UUID.randomUUID().toString(),
-                dispositivo.getIdoso().getId(),
-                dispositivo.getIdoso().getNome(),
-                motivos,
-                LocalDateTime.now().toString(),
-                false // visto = false (É um alerta novo!)
-        );
+        alertaRepository.save(alerta);
 
-        ALERTA_CACHE.add(0, novoAlerta); // Adiciona no topo da lista (mais recente primeiro)
+        log.warn("Alerta gerado para o idoso {}: {}", dispositivo.getIdoso().getId(), motivos);
+    }
 
-        // Limpa alertas muito antigos para não encher a memória do PC
-        if(ALERTA_CACHE.size() > 50) {
-            ALERTA_CACHE.remove(ALERTA_CACHE.size() - 1);
+    private void validarContrato(TelemetriaDTO dto) {
+        if (dto == null
+                || dto.pulseiraId() == null || dto.pulseiraId().isBlank()
+                || dto.idosoId() == null
+                || dto.sinalVital() == null
+                || dto.sinalVital().frequenciaCardiacaBpm() == null
+                || dto.sinalVital().temperaturaC() == null
+                || dto.sinalVital().movimento() == null
+                || dto.localizacao() == null
+                || dto.statusDoDispositivo() == null
+                || dto.statusDoDispositivo().nivelBateria() == null) {
+            throw new RegraNegocioException("Payload de telemetria incompleto.");
         }
     }
 }

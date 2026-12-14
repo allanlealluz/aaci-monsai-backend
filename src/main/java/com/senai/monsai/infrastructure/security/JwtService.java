@@ -1,12 +1,13 @@
 package com.senai.monsai.infrastructure.security;
 
+import com.senai.monsai.infrastructure.config.properties.JwtProperties;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.time.Instant;
 import java.util.Date;
@@ -14,20 +15,24 @@ import java.util.Date;
 @Service
 public class JwtService {
 
+    private static final int MIN_SECRET_BYTES = 32; // HS256 exige >= 256 bits
+
     private final Key key;
     private final long expirationSeconds;
-    /**
-     * Gera um token JWT contendo:
-     * - email do usuário (subject)
-     * - role do usuário
-     * - data de emissão
-     * - data de expiração
-     */
-    public JwtService(
-            @Value("${security.jwt.secret}") String secret,
-            @Value("${security.jwt.expiration:3600}") long expirationSeconds) {
-        this.key = Keys.hmacShaKeyFor(secret.getBytes());
-        this.expirationSeconds = expirationSeconds;
+
+    public JwtService(JwtProperties properties) {
+        byte[] secretBytes = properties.secret() == null
+                ? new byte[0]
+                : properties.secret().getBytes(StandardCharsets.UTF_8);
+
+        if (secretBytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "security.jwt.secret deve ter pelo menos " + MIN_SECRET_BYTES
+                            + " bytes para HS256. Configure SECURITY_JWT_SECRET.");
+        }
+
+        this.key = Keys.hmacShaKeyFor(secretBytes);
+        this.expirationSeconds = properties.expirationSeconds();
     }
 
     public String generateToken(String email, String role) {
@@ -58,6 +63,7 @@ public class JwtService {
                 .getBody()
                 .get("role");
     }
+
     public boolean isTokenValid(String token, UserDetails userDetails) {
         final String email = extractEmail(token);
         return (email.equals(userDetails.getUsername()) && !isTokenExpired(token));
@@ -72,5 +78,4 @@ public class JwtService {
                 .getExpiration();
         return expiration.before(new Date());
     }
-
 }

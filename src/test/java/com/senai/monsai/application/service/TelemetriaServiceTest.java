@@ -6,6 +6,7 @@ import com.senai.monsai.domain.entity.FaixaReferencia;
 import com.senai.monsai.domain.entity.Idoso;
 import com.senai.monsai.domain.enums.StatusDispositivo;
 import com.senai.monsai.domain.exception.RecursoNaoEncontradoException;
+import com.senai.monsai.domain.repository.AlertaRepository;
 import com.senai.monsai.domain.repository.DispositivoRepository;
 import com.senai.monsai.domain.repository.FaixaReferenciaRepository;
 import com.senai.monsai.domain.repository.MensagemMqttRepository;
@@ -34,6 +35,9 @@ public class TelemetriaServiceTest {
 
     @Mock
     private FaixaReferenciaRepository faixaReferenciaRepository;
+
+    @Mock
+    private AlertaRepository alertaRepository;
 
     @InjectMocks
     private TelemetriaService telemetriaService;
@@ -111,7 +115,7 @@ public class TelemetriaServiceTest {
     @Test
     @DisplayName("AACI-114: Deve lançar exceção por serial inexistente")
     void falhaPorSerialInexistente() {
-        String msgEsperada = "Alerta: Dispositivo MON-313 não cadastrado!";
+        String msgEsperada = "Dispositivo MON-313 não cadastrado.";
         when(dispositivoRepository.findBySerial(anyString())).thenReturn(Optional.empty());
 
         RecursoNaoEncontradoException exception = assertThrows(

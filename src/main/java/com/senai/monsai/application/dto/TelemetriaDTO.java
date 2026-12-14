@@ -44,9 +44,11 @@ public record TelemetriaDTO(
             @NotBlank(message = "sinal_vital_id é obrigatório")
             @JsonProperty("sinal_vital_id") String sinalVitalId,
 
+            @NotNull(message = "frequencia_cardiaca_bpm é obrigatória")
             @Min(value = 0, message = "Frequência cardíaca deve ser positiva")
             @JsonProperty("frequencia_cardiaca_bpm") Integer frequenciaCardiacaBpm,
 
+            @NotNull(message = "temperatura_c é obrigatória")
             @DecimalMin(value = "10.0", message = "Temperatura abaixo do limite crítico")
             @JsonProperty("temperatura_c") Double temperaturaC,
 
@@ -54,7 +56,7 @@ public record TelemetriaDTO(
     ) {}
 
     public record MovimentoDTO(
-            @NotBlank
+            @NotNull(message = "aceleracao é obrigatória")
             @JsonProperty("aceleracao") AceleracaoDTO aceleracao,
 
             @JsonProperty("queda_detectada") Boolean quedaDetectada
@@ -84,10 +86,11 @@ public record TelemetriaDTO(
 
             @JsonProperty("ultimo_contato") String ultimoContato,
 
+            @NotNull(message = "nivel_bateria é obrigatório")
             @Min(0) @Max(100)
             @JsonProperty("nivel_bateria") Integer nivelBateria,
 
-            @NotBlank
+            @NotNull(message = "status_pulseira é obrigatório")
             @JsonProperty("status_pulseira") StatusDispositivo statusDispositivo
     ) {}
 }

@@ -1,18 +1,16 @@
 services:
   - type: web
     name: aaci-monsai-backend
-    runtime: docker # Alterado para Docker pois o Render não tem runtime Java nativo
+    runtime: docker
     plan: free
     region: oregon
     autoDeployTrigger: commit
+    healthCheckPath: /actuator/health
     envVars:
-      - key: PORT
-        value: 8080
       - key: SPRING_PROFILES_ACTIVE
         value: prod
 
-
-      # --- Variáveis de Sistema do Banco (Necessárias para a URL abaixo) ---
+      # --- Banco (PostgreSQL gerenciado) ---
       - key: DATABASE_HOST
         fromDatabase:
           name: aaci-monsai-db
@@ -25,8 +23,6 @@ services:
         fromDatabase:
           name: aaci-monsai-db
           property: database
-
-      # --- Configurações do Banco de Dados ---
       - key: SPRING_DATASOURCE_URL
         value: jdbc:postgresql://${DATABASE_HOST}:${DATABASE_PORT}/${DATABASE_NAME}
       - key: SPRING_DATASOURCE_USERNAME
@@ -38,21 +34,17 @@ services:
           name: aaci-monsai-db
           property: password
 
-      # --- Segurança e JWT ---
+      # --- Seguranca (geradas pelo Render) ---
       - key: SECURITY_JWT_SECRET
         generateValue: true
-      - key: SECURITY_JWT_EXPIRATION
-        value: "86400000"
+      - key: SECURITY_JWT_EXPIRATION_SECONDS
+        value: "86400"
+      - key: MONSAI_DEVICE_API_KEY
+        generateValue: true
 
-      # --- Hibernate / JPA ---
-      - key: SPRING_JPA_HIBERNATE_DDL_AUTO
-        value: update
-      - key: SPRING_JPA_SHOW_SQL
-        value: "true"
-      - key: SPRING_JPA_PROPERTIES_HIBERNATE_FORMAT_SQL
-        value: "true"
-
-      # --- MQTT ---
+      # --- CORS e MQTT (configure no dashboard do Render) ---
+      - key: MONSAI_CORS_ALLOWED_ORIGINS
+        sync: false
       - key: MQTT_BROKER_URL
         sync: false
       - key: MQTT_USER
@@ -61,8 +53,12 @@ services:
         sync: false
       - key: MQTT_TOPIC
         value: monsai/telemetria
+      - key: MQTT_ALERT_TOPIC
+        value: monsai/alertas
       - key: MQTT_CLIENT_ID
         value: monsai-backend-api
+      - key: MQTT_QOS
+        value: "1"
 
 databases:
   - name: aaci-monsai-db

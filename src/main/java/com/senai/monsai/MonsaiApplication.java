@@ -2,10 +2,12 @@ package com.senai.monsai;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.integration.annotation.IntegrationComponentScan;
 import org.springframework.integration.config.EnableIntegration;
 
 @SpringBootApplication
+@ConfigurationPropertiesScan
 @EnableIntegration
 @IntegrationComponentScan(basePackages = "com.senai.monsai.infrastructure.config") // Procura o Gateway
 public class MonsaiApplication {

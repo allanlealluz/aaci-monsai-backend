@@ -1,9 +1,9 @@
 package com.senai.monsai.ui_interface.controller;
 
 import com.senai.monsai.application.dto.IdosoCreateDTO;
+import com.senai.monsai.application.dto.IdosoResponseDTO;
 import com.senai.monsai.application.dto.IdosoUpdateDTO;
 import com.senai.monsai.application.service.IdosoService;
-import com.senai.monsai.domain.entity.Idoso;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -26,9 +26,6 @@ public class IdosoController {
 
     private final IdosoService idosoService;
 
-    // ==========================================
-    // 1. CRIAR IDOSO
-    // ==========================================
     @PostMapping
     @Operation(summary = "Criar um novo Idoso e vincular a um dispositivo", security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','GESTOR')")
@@ -38,13 +35,11 @@ public class IdosoController {
             @ApiResponse(responseCode = "403", description = "Acesso negado"),
             @ApiResponse(responseCode = "409", description = "Conflito: CPF já cadastrado")
     })
-    public ResponseEntity<Idoso> criarIdoso(@Valid @RequestBody IdosoCreateDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(idosoService.criarIdoso(dto));
+    public ResponseEntity<IdosoResponseDTO> criarIdoso(@Valid @RequestBody IdosoCreateDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(IdosoResponseDTO.from(idosoService.criarIdoso(dto)));
     }
 
-    // ==========================================
-    // 2. LISTAR IDOSOS
-    // ==========================================
     @GetMapping
     @Operation(summary = "Listar Idosos (Gestor/Cuidador vê apenas do seu asilo, SuperAdmin vê todos)", security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','GESTOR', 'CUIDADOR', 'FAMILIAR', 'ENFERMEIRO')")
@@ -52,13 +47,14 @@ public class IdosoController {
             @ApiResponse(responseCode = "200", description = "Lista retornada com sucesso"),
             @ApiResponse(responseCode = "403", description = "Acesso negado")
     })
-    public ResponseEntity<List<Idoso>> listarIdosos() {
-        return ResponseEntity.ok(idosoService.listarTodos());
+    public ResponseEntity<List<IdosoResponseDTO>> listarIdosos() {
+        List<IdosoResponseDTO> idosos = idosoService.listarTodos()
+                .stream()
+                .map(IdosoResponseDTO::from)
+                .toList();
+        return ResponseEntity.ok(idosos);
     }
 
-    // ==========================================
-    // 3. BUSCAR IDOSO POR SERIAL DA PULSEIRA
-    // ==========================================
     @GetMapping("/buscarPorSerial")
     @Operation(summary = "Busca idoso pelo serial da pulseira")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','GESTOR', 'CUIDADOR', 'FAMILIAR')")
@@ -66,13 +62,10 @@ public class IdosoController {
             @ApiResponse(responseCode = "200", description = "Idoso encontrado com sucesso"),
             @ApiResponse(responseCode = "403", description = "Acesso negado")
     })
-    public ResponseEntity<Idoso> buscarPorSerial(@RequestParam String serial) {
-        return ResponseEntity.ok(idosoService.buscarPorSerial(serial));
+    public ResponseEntity<IdosoResponseDTO> buscarPorSerial(@RequestParam String serial) {
+        return ResponseEntity.ok(IdosoResponseDTO.from(idosoService.buscarPorSerial(serial)));
     }
 
-    // ==========================================
-    // 4. ATUALIZAR IDOSO
-    // ==========================================
     @PutMapping("/{id}")
     @Operation(summary = "Atualizar dados pessoais de um Idoso", security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','GESTOR', 'FAMILIAR')")
@@ -82,13 +75,11 @@ public class IdosoController {
             @ApiResponse(responseCode = "403", description = "Acesso negado"),
             @ApiResponse(responseCode = "404", description = "Idoso não encontrado")
     })
-    public ResponseEntity<Idoso> atualizarIdoso(@PathVariable Long id, @Valid @RequestBody IdosoUpdateDTO dto) {
-        return ResponseEntity.ok(idosoService.atualizarIdoso(id, dto));
+    public ResponseEntity<IdosoResponseDTO> atualizarIdoso(@PathVariable Long id,
+                                                           @Valid @RequestBody IdosoUpdateDTO dto) {
+        return ResponseEntity.ok(IdosoResponseDTO.from(idosoService.atualizarIdoso(id, dto)));
     }
 
-    // ==========================================
-    // 5. INATIVAR IDOSO
-    // ==========================================
     @DeleteMapping("/{id}")
     @Operation(summary = "Inativar um Idoso (Óbito, Transferência ou Fim de Contrato)", security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','GESTOR')")

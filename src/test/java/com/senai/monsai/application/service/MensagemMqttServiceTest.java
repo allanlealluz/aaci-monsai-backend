@@ -1,12 +1,13 @@
 package com.senai.monsai.application.service;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.support.GenericMessage;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,8 +19,12 @@ public class MensagemMqttServiceTest {
     @Mock
     private TelemetriaService telemetriaService;
 
-    @InjectMocks
     private MensagemMqttService mensagemMqttService;
+
+    @BeforeEach
+    void setUp() {
+        mensagemMqttService = new MensagemMqttService(telemetriaService, new ObjectMapper());
+    }
 
     // =========================================================
     // EDGE CASE 1: Receber JSON Mqtt Válido com sucesso

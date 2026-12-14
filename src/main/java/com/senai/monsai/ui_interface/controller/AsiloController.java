@@ -1,8 +1,8 @@
 package com.senai.monsai.ui_interface.controller;
 
 import com.senai.monsai.application.dto.AsiloCreateDTO;
+import com.senai.monsai.application.dto.AsiloResponseDTO;
 import com.senai.monsai.application.service.AsiloService;
-import com.senai.monsai.domain.entity.Asilo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -25,9 +25,6 @@ public class AsiloController {
 
     private final AsiloService asiloService;
 
-    // ==========================================
-    // 1. CRIAR ASILO
-    // ==========================================
     @PostMapping
     @Operation(summary = "Cadastrar uma nova instituição (Asilo) no sistema", security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasAnyRole('SUPER_ADMIN')")
@@ -37,14 +34,11 @@ public class AsiloController {
             @ApiResponse(responseCode = "403", description = "Acesso negado (Apenas Super Admin)"),
             @ApiResponse(responseCode = "409", description = "Conflito: CNPJ já cadastrado no sistema")
     })
-    public ResponseEntity<Asilo> criarAsilo(@Valid @RequestBody AsiloCreateDTO dto) {
-        Asilo novoAsilo = asiloService.criarAsilo(dto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(novoAsilo);
+    public ResponseEntity<AsiloResponseDTO> criarAsilo(@Valid @RequestBody AsiloCreateDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(AsiloResponseDTO.from(asiloService.criarAsilo(dto)));
     }
 
-    // ==========================================
-    // 2. LISTAR ASILOS
-    // ==========================================
     @GetMapping
     @Operation(summary = "Listar todas as instituições clientes cadastradas", security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasAnyRole('SUPER_ADMIN')")
@@ -52,13 +46,14 @@ public class AsiloController {
             @ApiResponse(responseCode = "200", description = "Lista retornada com sucesso"),
             @ApiResponse(responseCode = "403", description = "Acesso negado")
     })
-    public ResponseEntity<List<Asilo>> listarAsilos() {
-        return ResponseEntity.ok(asiloService.listarTodos());
+    public ResponseEntity<List<AsiloResponseDTO>> listarAsilos() {
+        List<AsiloResponseDTO> asilos = asiloService.listarTodos()
+                .stream()
+                .map(AsiloResponseDTO::from)
+                .toList();
+        return ResponseEntity.ok(asilos);
     }
 
-    // ==========================================
-    // 3. ATUALIZAR ASILO
-    // ==========================================
     @PutMapping("/{id}")
     @Operation(summary = "Atualizar os dados cadastrais de um Asilo", security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasAnyRole('SUPER_ADMIN')")
@@ -68,13 +63,11 @@ public class AsiloController {
             @ApiResponse(responseCode = "403", description = "Acesso negado"),
             @ApiResponse(responseCode = "404", description = "Asilo não encontrado")
     })
-    public ResponseEntity<Asilo> atualizarAsilo(@PathVariable Long id, @Valid @RequestBody AsiloCreateDTO dto) {
-        return ResponseEntity.ok(asiloService.atualizarAsilo(id, dto));
+    public ResponseEntity<AsiloResponseDTO> atualizarAsilo(@PathVariable Long id,
+                                                           @Valid @RequestBody AsiloCreateDTO dto) {
+        return ResponseEntity.ok(AsiloResponseDTO.from(asiloService.atualizarAsilo(id, dto)));
     }
 
-    // ==========================================
-    // 4. INATIVAR ASILO (BLOQUEIO)
-    // ==========================================
     @DeleteMapping("/{id}")
     @Operation(summary = "Bloquear/Inativar um Asilo cliente", security = @SecurityRequirement(name = "bearerAuth"))
     @PreAuthorize("hasAnyRole('SUPER_ADMIN')")
@@ -88,12 +81,9 @@ public class AsiloController {
         asiloService.inativarAsilo(id);
         return ResponseEntity.noContent().build();
     }
-    // ==========================================
-    // 5. BUSCAR ENDEREÇO (PÚBLICO)
-    // ==========================================
+
     @GetMapping("/{id}/endereco")
-    @Operation(summary = "Buscar o endereço de um asilo (Acesso Público)")
-    @PreAuthorize("permitAll()")
+    @Operation(summary = "Buscar o endereço de um asilo", security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Endereço retornado com sucesso"),
             @ApiResponse(responseCode = "404", description = "Asilo não encontrado")

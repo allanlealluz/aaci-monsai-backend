@@ -94,14 +94,12 @@ class IdosoControllerIT {
     @Test
     @DisplayName("1. Deve criar idoso e vincular dispositivo")
     void deveCriarIdoso() throws Exception {
-        String idRealDoBanco = asiloSalvo.getId().toString();
-
         IdosoCreateDTO dto = new IdosoCreateDTO(
                 "Benedito Silva",
                 "70275850021",
                 "benedito@email.com",
-                idRealDoBanco,
-                3L
+                "MON-001",
+                asiloSalvo.getId()
         );
 
         mockMvc.perform(post("/idosos")
@@ -116,8 +114,6 @@ class IdosoControllerIT {
     @Test
     @DisplayName("2. Deve falhar ao criar idoso com CPF duplicado")
     void naoDeveDuplicarCpf() throws Exception {
-        String idRealDoBanco = asiloSalvo.getId().toString();
-
         Idoso idosoExistente = new Idoso();
         idosoExistente.setNome("Já Existo");
         idosoExistente.setCpf("12345678901");
@@ -129,8 +125,8 @@ class IdosoControllerIT {
                 "Novo",
                 "12345678901",
                 "email@email.com",
-                idRealDoBanco,
-                4L
+                "MON-002",
+                asiloSalvo.getId()
         );
 
         mockMvc.perform(post("/idosos")

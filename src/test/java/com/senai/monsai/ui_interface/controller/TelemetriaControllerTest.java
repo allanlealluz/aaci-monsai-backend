@@ -4,6 +4,7 @@ import com.senai.monsai.application.dto.AlertaDTO;
 import com.senai.monsai.application.dto.TelemetriaDTO;
 import com.senai.monsai.application.service.TelemetriaService;
 import com.senai.monsai.domain.enums.StatusDispositivo;
+import com.senai.monsai.infrastructure.config.MqttGateway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +26,9 @@ public class TelemetriaControllerTest {
 
     @Mock
     private TelemetriaService telemetriaService;
+
+    @Mock
+    private MqttGateway mqttGateway;
 
     @InjectMocks
     private TelemetriaController telemetriaController;
@@ -104,17 +108,28 @@ public class TelemetriaControllerTest {
     }
 
     // =========================================================
-    // EDGE CASE 3: Buscar alertas da memória
+    // EDGE CASE 3: Buscar alertas persistidos
     // =========================================================
     @Test
-    @DisplayName("AACI-114: Retorna lista de alertas da memória do Service")
-    void deveRetornarAlertasEmMemoria() {
-        // O controller chama uma variável estática ALERTA_CACHE do Service,
-        // mas aqui focamos na chamada do Controller.
-        ResponseEntity<List<AlertaDTO>> response = telemetriaController.getAlertasEmMemoria();
+    @DisplayName("AACI-114: Retorna lista de alertas persistidos")
+    void deveRetornarAlertasRecentes() {
+        AlertaDTO alerta = new AlertaDTO(
+                "8f8b8c1e-0000-0000-0000-000000000000",
+                1L,
+                "Maria",
+                List.of("⚠️ ANOMALIA CARDÍACA: BPM 130"),
+                "2026-03-10T11:00:00",
+                false
+        );
+        when(telemetriaService.listarAlertasRecentes()).thenReturn(List.of(alerta));
+
+        ResponseEntity<List<AlertaDTO>> response = telemetriaController.getAlertasRecentes();
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody(), "A lista de alertas não pode ser nula");
+        assertEquals(1, response.getBody().size());
+        assertEquals("Maria", response.getBody().get(0).idosoNome());
+        verify(telemetriaService, times(1)).listarAlertasRecentes();
     }
 
     // =========================================================

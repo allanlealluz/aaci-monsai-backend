@@ -3,12 +3,14 @@ package com.senai.monsai.ui_interface.exception;
 import com.senai.monsai.domain.exception.RecursoDuplicadoException;
 import com.senai.monsai.domain.exception.RecursoNaoEncontradoException;
 import com.senai.monsai.domain.exception.RegraNegocioException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -16,6 +18,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.time.LocalDateTime;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -54,14 +57,12 @@ public class GlobalExceptionHandler {
     // =======================================================
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex) {
-        // Extrai a mensagem real do banco de dados (Postgres, MySQL, etc) para não esconder o erro verdadeiro
-        String mensagemReal = ex.getMostSpecificCause() != null
-                ? ex.getMostSpecificCause().getMessage()
-                : ex.getMessage();
+        // Loga a causa real para diagnóstico, mas não a expõe ao cliente.
+        log.warn("Violação de integridade no banco de dados.", ex);
 
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT,
-                "Erro de integridade no banco de dados. Causa real: " + mensagemReal
+                "Erro de integridade no banco de dados. Verifique os dados enviados."
         );
         problemDetail.setProperty("timestamp", LocalDateTime.now());
         return problemDetail;
@@ -109,6 +110,19 @@ public class GlobalExceptionHandler {
     }
 
     // =======================================================
+    // 401 UNAUTHORIZED - Usuário inativo
+    // =======================================================
+    @ExceptionHandler(DisabledException.class)
+    public ProblemDetail handleDisabled(DisabledException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNAUTHORIZED,
+                "Usuário inativo. Procure um administrador."
+        );
+        problemDetail.setProperty("timestamp", LocalDateTime.now());
+        return problemDetail;
+    }
+
+    // =======================================================
     // 403 FORBIDDEN - Usuário sem permissão (Spring Security)
     // =======================================================
     @ExceptionHandler(AccessDeniedException.class)
@@ -133,8 +147,11 @@ public class GlobalExceptionHandler {
     // =======================================================
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleGenericException(Exception ex) {
-        ex.printStackTrace();
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Ocorreu um erro interno inesperado no servidor.");
+        log.error("Erro interno inesperado.", ex);
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Ocorreu um erro interno inesperado no servidor."
+        );
         problemDetail.setProperty("timestamp", LocalDateTime.now());
         return problemDetail;
     }
