@@ -1,6 +1,7 @@
     package com.senai.monsai.infrastructure.security;
 
-    import jakarta.servlet.FilterChain;
+    import io.jsonwebtoken.JwtException;
+import jakarta.servlet.FilterChain;
     import jakarta.servlet.ServletException;
     import jakarta.servlet.http.HttpServletRequest;
     import jakarta.servlet.http.HttpServletResponse;
@@ -29,7 +30,7 @@
 
             final String authHeader = request.getHeader("Authorization");
             final String jwt;
-            final String email;
+            String email;
 
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {
                 filterChain.doFilter(request, response);
@@ -37,7 +38,14 @@
             }
 
             jwt = authHeader.substring(7); // remove "Bearer "
-            email = jwtService.extractEmail(jwt);
+            try {
+                email = jwtService.extractEmail(jwt);
+            } catch (JwtException | IllegalArgumentException e) {
+                // Token malformado/assinatura invalida: nao autentica o requisicao,
+                // a requisicao segue sem autenticacao (o security devolvera 401).
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(email);
