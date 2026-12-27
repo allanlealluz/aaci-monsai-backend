@@ -15,6 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 
@@ -138,6 +139,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(SecurityException.class)
     public ProblemDetail handleSecurityException(SecurityException ex) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        problemDetail.setProperty("timestamp", LocalDateTime.now());
+        return problemDetail;
+    }
+
+    // =======================================================
+    // 404 NOT FOUND - Rota/Endpoint inexistente
+    // =======================================================
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail handleNoResourceFound(NoResourceFoundException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                "Recurso não encontrado: verifique a URL e o método HTTP."
+        );
         problemDetail.setProperty("timestamp", LocalDateTime.now());
         return problemDetail;
     }

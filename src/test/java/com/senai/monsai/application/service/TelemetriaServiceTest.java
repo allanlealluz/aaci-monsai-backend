@@ -1,11 +1,13 @@
 package com.senai.monsai.application.service;
 
 import com.senai.monsai.application.dto.TelemetriaDTO;
+import com.senai.monsai.domain.entity.Alerta;
 import com.senai.monsai.domain.entity.Dispositivo;
 import com.senai.monsai.domain.entity.FaixaReferencia;
 import com.senai.monsai.domain.entity.Idoso;
 import com.senai.monsai.domain.enums.StatusDispositivo;
 import com.senai.monsai.domain.exception.RecursoNaoEncontradoException;
+import com.senai.monsai.domain.exception.RegraNegocioException;
 import com.senai.monsai.domain.repository.AlertaRepository;
 import com.senai.monsai.domain.repository.DispositivoRepository;
 import com.senai.monsai.domain.repository.FaixaReferenciaRepository;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -168,5 +171,104 @@ public class TelemetriaServiceTest {
 
         assertDoesNotThrow(() -> telemetriaService.processarTelemetria(telemetriaValida));
         verify(mensagemMqttRepository, times(1)).save(any());
+    }
+    @Test
+    @DisplayName("Deve rejeitar payload nulo sem tocar no banco")
+    void processarTelemetriaComDadosCompletos() {
+        RegraNegocioException ex = assertThrows(
+                RegraNegocioException.class,
+                () -> telemetriaService.processarTelemetria(null));
+
+        assertEquals("Payload de telemetria incompleto.", ex.getMessage());
+        verifyNoInteractions(dispositivoRepository, mensagemMqttRepository, alertaRepository);
+
+    }
+
+    // =========================================================
+    // EDGE CASE 5: Payload nulo
+    // =========================================================
+    @Test
+    @DisplayName("AACI-114: Deve lançar RegraNegocioException para payload nulo sem tocar no banco")
+    void falhaPorPayloadNulo() {
+        String msgEsperada = "Payload de telemetria incompleto.";
+
+        RegraNegocioException exception = assertThrows(
+                RegraNegocioException.class,
+                () -> telemetriaService.processarTelemetria(null)
+        );
+
+        assertEquals(msgEsperada, exception.getMessage());
+        verifyNoInteractions(dispositivoRepository, mensagemMqttRepository, alertaRepository);
+    }
+
+    // =========================================================
+    // EDGE CASE 6: pulseiraId em branco
+    // =========================================================
+    @Test
+    @DisplayName("AACI-114: Deve lançar RegraNegocioException para pulseiraId em branco sem tocar no banco")
+    void falhaPorPulseiraIdEmBranco() {
+        String msgEsperada = "Payload de telemetria incompleto.";
+        TelemetriaDTO telemetriaInvalida = new TelemetriaDTO(
+                telemetriaValida.idosoId(),
+                " ",
+                telemetriaValida.dataHora(),
+                telemetriaValida.sinalVital(),
+                telemetriaValida.localizacao(),
+                telemetriaValida.statusDoDispositivo());
+
+        RegraNegocioException exception = assertThrows(
+                RegraNegocioException.class,
+                () -> telemetriaService.processarTelemetria(telemetriaInvalida)
+        );
+
+        assertEquals(msgEsperada, exception.getMessage());
+        verifyNoInteractions(dispositivoRepository, mensagemMqttRepository, alertaRepository);
+    }
+
+    // =========================================================
+    // EDGE CASE 7: bateria no limite (15) gera alerta
+    // =========================================================
+    @Test
+    @DisplayName("AACI-114: Deve gerar alerta de BATERIA FRACA no limite de 15%")
+    void geraAlertaDeBateriaNoLimite() {
+        when(dispositivoRepository.findBySerial(anyString())).thenReturn(Optional.of(dispositivoMock));
+        when(faixaReferenciaRepository.findByIdosoId(anyLong())).thenReturn(Optional.empty());
+
+        telemetriaService.processarTelemetria(telemetriaComNivelBateria(15));
+
+        ArgumentCaptor<Alerta> captor = ArgumentCaptor.forClass(Alerta.class);
+        verify(alertaRepository).save(captor.capture());
+        assertTrue(captor.getValue().getMotivos().stream()
+                .anyMatch(motivo -> motivo.contains("BATERIA FRACA")));
+    }
+
+    // =========================================================
+    // EDGE CASE 8: bateria acima do limite (16) não gera alerta
+    // =========================================================
+    @Test
+    @DisplayName("AACI-114: Não deve gerar alerta de BATERIA FRACA com 16%")
+    void naoGeraAlertaDeBateriaAcimaDoLimite() {
+        when(dispositivoRepository.findBySerial(anyString())).thenReturn(Optional.of(dispositivoMock));
+        when(faixaReferenciaRepository.findByIdosoId(anyLong())).thenReturn(Optional.empty());
+
+        telemetriaService.processarTelemetria(telemetriaComNivelBateria(16));
+
+        verify(alertaRepository, never()).save(any());
+    }
+
+    private TelemetriaDTO telemetriaComNivelBateria(int nivelBateria) {
+        var statusDisp = new TelemetriaDTO.StatusDispositivoDTO(
+                telemetriaValida.statusDoDispositivo().statusId(),
+                telemetriaValida.statusDoDispositivo().ultimoContato(),
+                nivelBateria,
+                telemetriaValida.statusDoDispositivo().statusDispositivo());
+
+        return new TelemetriaDTO(
+                telemetriaValida.idosoId(),
+                telemetriaValida.pulseiraId(),
+                telemetriaValida.dataHora(),
+                telemetriaValida.sinalVital(),
+                telemetriaValida.localizacao(),
+                statusDisp);
     }
 }

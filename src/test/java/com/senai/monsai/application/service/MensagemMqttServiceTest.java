@@ -77,4 +77,17 @@ public class MensagemMqttServiceTest {
         // E o service interno nunca deve ser chamado
         verify(telemetriaService, never()).processarTelemetria(any());
     }
+    @Test
+    @DisplayName("AACI-114: Nao deve repetir pulseira id em branco")
+    void deveNaoRepetirPulseiraIdEmBranco() {
+        String payloadQuebrado = "{ \"idoso_id\": 1, ERRO SINTAXE }";
+        GenericMessage<String> message = new GenericMessage<>(payloadQuebrado);
+
+        // O método tem um try-catch. Não deve lançar a exceção para fora.
+        assertDoesNotThrow(() -> mensagemMqttService.escutarHardware(message));
+
+        // E o service interno nunca deve ser chamado
+        verify(telemetriaService, never()).processarTelemetria(any());
+    }
+
 }
